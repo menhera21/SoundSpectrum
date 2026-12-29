@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Black & white default (matches Style.MONO); dialogs/theme use these. -->
+    <color name="bg">#FF000000</color>
+    <color name="panel">#FF0B0B0B</color>
+    <color name="text">#FFEDEDED</color>
+    <color name="text_dim">#FF9C9C9C</color>
+    <color name="accent">#FFD0D0D0</color>
+    <color name="peak">#FFC4C4C4</color>
+    <color name="warn">#FFF2F2F2</color>
+</resources>
