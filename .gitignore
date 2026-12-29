@@ -1,0 +1,12 @@
+# Gradle / build output
+.gradle/
+build/
+app/build/
+*.iml
+.idea/
+
+# Machine-specific SDK path
+local.properties
+
+# Scratch screenshots
+tmp_shots/
