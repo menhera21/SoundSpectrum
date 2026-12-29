@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">声谱仪</string>
+    <string name="room_mode_title">房间驻波计算</string>
+</resources>
