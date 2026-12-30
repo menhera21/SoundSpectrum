@@ -57,8 +57,8 @@ public class MainActivity extends Activity
     private float smoothAlpha = SpectrumEngine.DEFAULT_SMOOTH_ALPHA; // 指数平滑系数 α（1 = 关闭）
     private boolean subtractDc = true; // 去除直流：每帧减去平均值
     private float transformMs = SpectrumEngine.DEFAULT_TRANSFORM_MS; // 目标变换间隔（毫秒）
-    private float rangeLo = 20f; // configured full-view frequency range (0 = default end)
-    private float rangeHi = 200f;
+    private float rangeLo = 200f; // configured full-view frequency range (0 = default end)
+    private float rangeHi = 500f;
     private int fftSize = 4096;
     private int noiseStrength = 0; // 0 off, 1 on
     private float noiseWindowSec = (float) NoiseSuppressor.DEFAULT_WINDOW_SECONDS; // 过滤区间时长（秒）
@@ -211,7 +211,12 @@ public class MainActivity extends Activity
             prefs.edit().putBoolean("dbDefaultV2", true).putFloat("dbBottom", dbBottom).apply();
         }
         showPeaks = prefs.getBoolean("peaks", true);
-        peakUnit = prefs.getBoolean("peakUnit", false);
+        peakUnit = prefs.getBoolean("peakUnit", true);
+        // “Hz 单位”默认改为打开：旧版本默认关闭，旧安装一次性打开
+        if (!prefs.getBoolean("peakUnitDefaultV2", false)) {
+            peakUnit = true;
+            prefs.edit().putBoolean("peakUnit", true).putBoolean("peakUnitDefaultV2", true).apply();
+        }
         peakDb = prefs.getBoolean("peakDb", false);
         peakCount = PeakStabilizer.clampCount(prefs.getInt("peakCount", PeakStabilizer.DEFAULT_PEAKS));
         compassOn = prefs.getBoolean("compassOn", true);
@@ -258,15 +263,17 @@ public class MainActivity extends Activity
             logTickMode = SpectrumView.LOG_TICKS_125;
         }
         logSubdivide12 = prefs.getBoolean("logSub12", true);
-        rangeLo = prefs.getFloat("rangeLo", 20f);
-        rangeHi = prefs.getFloat("rangeHi", 200f);
-        if (!prefs.getBoolean("rangeDefaultV2", false)) {
-            // 旧版本的默认是全范围（0/0）；新版本默认 20–200 Hz
-            if (rangeHi <= 0f) {
-                rangeLo = 20f;
-                rangeHi = 200f;
+        rangeLo = prefs.getFloat("rangeLo", 200f);
+        rangeHi = prefs.getFloat("rangeHi", 500f);
+        if (!prefs.getBoolean("rangeDefaultV3", false)) {
+            // 旧版本的默认是全范围（0/0）或 20–200 Hz；新版本默认 200–500 Hz（中低频噪音）
+            boolean oldDefault = rangeHi <= 0f
+                    || (Math.abs(rangeLo - 20f) < 0.01f && Math.abs(rangeHi - 200f) < 0.01f);
+            if (oldDefault) {
+                rangeLo = 200f;
+                rangeHi = 500f;
             }
-            prefs.edit().putBoolean("rangeDefaultV2", true)
+            prefs.edit().putBoolean("rangeDefaultV3", true)
                     .putFloat("rangeLo", rangeLo).putFloat("rangeHi", rangeHi).apply();
         }
         if (rangeHi <= 0f || rangeLo < 0f || rangeHi <= rangeLo) {
@@ -391,7 +398,7 @@ public class MainActivity extends Activity
         waterfallView.setAxis(axis);
         waterfallView.setMask(mask);
 
-        // ---- bottom toolbar (自适应大小：一行放不下时自动换行) ----
+        // ---- bottom toolbar (自适应：始终一行，放不下时统一缩小字号) ----
         AdaptiveButtonBar bar = new AdaptiveButtonBar(this, dp(2), dp(2));
         bar.setBackgroundColor(pal.panel);
         bar.setPadding(dp(4), dp(6), dp(4), dp(6));
