@@ -227,7 +227,7 @@ final class SettingsDialog {
         rbLow.setText(Str.s("20 – 200（低频噪声）"));
         final RadioButton rbMidLow = new RadioButton(act);
         rbMidLow.setId(View.generateViewId());
-        rbMidLow.setText(Str.s("200 – 500（中低频噪音）"));
+        rbMidLow.setText(Str.s("20 – 500（中低频噪音）"));
         final RadioButton rbMid = new RadioButton(act);
         rbMid.setId(View.generateViewId());
         rbMid.setText("20 – 1000");
@@ -263,9 +263,8 @@ final class SettingsDialog {
 
         // a linear custom range starting at 0 (e.g. 0–200) is not the 20–200 preset
         final boolean loAt20 = cur.rangeLo > 0f && Math.abs(cur.rangeLo - 20f) < 0.01f;
-        final boolean loAt200 = cur.rangeLo > 0f && Math.abs(cur.rangeLo - 200f) < 0.01f;
         final boolean curLow = cur.rangeHi > 0f && Math.abs(cur.rangeHi - 200f) < 0.01f && loAt20;
-        final boolean curMidLow = cur.rangeHi > 0f && Math.abs(cur.rangeHi - 500f) < 0.01f && loAt200;
+        final boolean curMidLow = cur.rangeHi > 0f && Math.abs(cur.rangeHi - 500f) < 0.01f && loAt20;
         final boolean curMid = cur.rangeHi > 0f && Math.abs(cur.rangeHi - 1000f) < 0.01f && loAt20;
         if (cur.rangeHi <= 0f) rgRange.check(rbFull.getId());
         else if (curLow) rgRange.check(rbLow.getId());
@@ -285,7 +284,7 @@ final class SettingsDialog {
                     eLo.setText("20");
                     eHi.setText("200");
                 } else if (id == rbMidLow.getId()) {
-                    eLo.setText("200");
+                    eLo.setText("20");
                     eHi.setText("500");
                 } else if (id == rbMid.getId()) {
                     eLo.setText("20");
@@ -717,7 +716,7 @@ final class SettingsDialog {
             next.rangeLo = 20f;
             next.rangeHi = 200f;
         } else if (rangeId == rbMidLow.getId()) {
-            next.rangeLo = 200f;
+            next.rangeLo = 20f;
             next.rangeHi = 500f;
         } else if (rangeId == rbMid.getId()) {
             next.rangeLo = 20f;
