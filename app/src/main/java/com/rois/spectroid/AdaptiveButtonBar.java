@@ -2,21 +2,26 @@ package com.rois.spectroid;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
+
+import java.util.WeakHashMap;
 
 /**
- * Bottom toolbar that fits all buttons on one row when their natural widths fit the available
- * width, and otherwise wraps them into evenly distributed rows. Button text keeps its normal
- * size; if a wrapped row is still too narrow for a label, the label is ellipsized.
+ * Bottom toolbar that keeps every button on a single row. When the natural widths exceed the
+ * available width, all button labels are shrunk together by the same scale factor (one common
+ * text size) until the row fits. Never wraps to multiple rows; if even the minimum text size
+ * does not fit, labels are ellipsized.
  */
 public final class AdaptiveButtonBar extends ViewGroup {
+    private static final float MIN_TEXT_SCALE = 0.4f;
     private final int hGap;
     private final int vGap;
-    private int[] rowStart = new int[0];
-    private int[] rowCount = new int[0];
-    private int[] rowHeight = new int[0];
+    private final WeakHashMap<View, Float> baseTextPx = new WeakHashMap<>();
     private int[] childWidth = new int[0];
+    private int rowHeight;
 
     public AdaptiveButtonBar(Context c, int hGap, int vGap) {
         super(c);
@@ -63,6 +68,30 @@ public final class AdaptiveButtonBar extends ViewGroup {
         return null;
     }
 
+    /** Applies one common text scale to all visible TextViews and stores their natural widths. */
+    private int measureNatural(float scale, int n, int[] natural) {
+        int total = 0;
+        for (int i = 0; i < n; i++) {
+            View ch = visibleChild(i);
+            if (ch instanceof TextView) {
+                Float base = baseTextPx.get(ch);
+                if (base != null) {
+                    TextView tv = (TextView) ch;
+                    float target = base * scale;
+                    if (Math.abs(tv.getTextSize() - target) > 0.05f) {
+                        tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, target);
+                    }
+                }
+            }
+            ch.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            natural[i] = ch.getMeasuredWidth();
+            total += natural[i];
+            if (i > 0) total += hGap;
+        }
+        return total;
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int widthSize = MeasureSpec.getSize(widthMeasureSpec);
@@ -73,81 +102,78 @@ public final class AdaptiveButtonBar extends ViewGroup {
             setMeasuredDimension(resolveSize(padH, widthMeasureSpec), resolveSize(padV, heightMeasureSpec));
             return;
         }
-        int avail = Math.max(0, widthSize - padH);
-
-        // natural widths at the normal text size
-        int[] natural = new int[n];
-        int naturalTotal = 0;
         for (int i = 0; i < n; i++) {
             View ch = visibleChild(i);
-            ch.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
-                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-            natural[i] = ch.getMeasuredWidth();
-            naturalTotal += natural[i];
-            if (i > 0) naturalTotal += hGap;
-        }
-
-        // one row if they fit, otherwise the fewest rows split evenly by button count
-        int rows = 1;
-        if (avail > 0 && naturalTotal > avail) {
-            rows = (naturalTotal + avail - 1) / avail;
-        }
-        if (rows > n) rows = n;
-        if (rows < 1) rows = 1;
-        rowStart = new int[rows];
-        rowCount = new int[rows];
-        rowHeight = new int[rows];
-        childWidth = new int[n];
-        int baseCount = n / rows;
-        int extraCount = n % rows;
-        for (int r = 0; r < rows; r++) {
-            rowCount[r] = baseCount + (r < extraCount ? 1 : 0);
-        }
-
-        int totalHeight = padV;
-        int idx = 0;
-        for (int r = 0; r < rows; r++) {
-            int k = rowCount[r];
-            rowStart[r] = idx;
-            int rowNatural = 0;
-            for (int j = 0; j < k; j++) rowNatural += natural[idx + j];
-            int extra = avail - rowNatural - hGap * (k - 1);
-            int each = extra / k;
-            int rem = extra - each * k;
-            int rh = 0;
-            for (int j = 0; j < k; j++) {
-                int cw = Math.max(0, natural[idx] + each + (j < Math.abs(rem) ? (rem > 0 ? 1 : -1) : 0));
-                View ch = visibleChild(idx);
-                ch.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                childWidth[idx] = cw;
-                rh = Math.max(rh, ch.getMeasuredHeight());
-                idx++;
+            if (ch instanceof TextView && !baseTextPx.containsKey(ch)) {
+                baseTextPx.put(ch, ((TextView) ch).getTextSize());
             }
-            rowHeight[r] = rh;
-            totalHeight += rh + (r > 0 ? vGap : 0);
         }
-        setMeasuredDimension(resolveSize(widthSize, widthMeasureSpec), resolveSize(totalHeight, heightMeasureSpec));
+        int avail = Math.max(0, widthSize - padH);
+        int[] natural = new int[n];
+
+        // natural widths at the normal text size
+        int naturalTotal = measureNatural(1f, n, natural);
+
+        // one row always: shrink all labels by one common scale factor until they fit
+        if (avail > 0 && naturalTotal > avail) {
+            float lo = MIN_TEXT_SCALE;
+            float hi = 1f;
+            if (measureNatural(lo, n, natural) <= avail) {
+                for (int it = 0; it < 14; it++) {
+                    float mid = (lo + hi) / 2f;
+                    if (measureNatural(mid, n, natural) <= avail) lo = mid;
+                    else hi = mid;
+                }
+            }
+            // binary search can land 1 px over because of text-size rounding; shrink a bit more
+            for (int guard = 0; guard < 60 && lo > MIN_TEXT_SCALE; guard++) {
+                naturalTotal = measureNatural(lo, n, natural);
+                if (naturalTotal <= avail) break;
+                lo = Math.max(MIN_TEXT_SCALE, lo * 0.99f);
+            }
+            naturalTotal = measureNatural(lo, n, natural);
+            if (naturalTotal > avail) lo = MIN_TEXT_SCALE;
+            measureNatural(lo, n, natural);
+        }
+
+        childWidth = new int[n];
+        int rowNatural = 0;
+        for (int i = 0; i < n; i++) rowNatural += natural[i];
+        int extra = avail - rowNatural - hGap * (n - 1);
+        int each = extra / n;
+        int rem = extra - each * n;
+        int rh = 0;
+        for (int i = 0; i < n; i++) {
+            int cw;
+            if (extra >= 0) {
+                cw = natural[i] + each + (i < rem ? 1 : 0);
+            } else {
+                // even the minimum text size is too wide: shrink proportionally and ellipsize
+                cw = Math.max(0, natural[i] + (int) Math.floor((double) extra * natural[i] / rowNatural));
+            }
+            View ch = visibleChild(i);
+            ch.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            childWidth[i] = cw;
+            rh = Math.max(rh, ch.getMeasuredHeight());
+        }
+        rowHeight = rh;
+        setMeasuredDimension(resolveSize(widthSize, widthMeasureSpec),
+                resolveSize(padV + rh, heightMeasureSpec));
     }
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         if (visibleCount() == 0) return;
+        int x = getPaddingLeft();
         int y = getPaddingTop();
-        int idx = 0;
-        for (int row = 0; row < rowCount.length; row++) {
-            int k = rowCount[row];
-            int x = getPaddingLeft();
-            for (int j = 0; j < k; j++) {
-                View ch = visibleChild(idx);
-                int cw = childWidth[idx];
-                int chH = ch.getMeasuredHeight();
-                int top = y + (rowHeight[row] - chH) / 2;
-                ch.layout(x, top, x + cw, top + chH);
-                x += cw + hGap;
-                idx++;
-            }
-            y += rowHeight[row] + vGap;
+        for (int i = 0; i < childWidth.length; i++) {
+            View ch = visibleChild(i);
+            int cw = childWidth[i];
+            int chH = ch.getMeasuredHeight();
+            int top = y + (rowHeight - chH) / 2;
+            ch.layout(x, top, x + cw, top + chH);
+            x += cw + hGap;
         }
     }
 }
