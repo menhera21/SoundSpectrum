@@ -57,7 +57,7 @@ public class MainActivity extends Activity
     private float smoothAlpha = SpectrumEngine.DEFAULT_SMOOTH_ALPHA; // 指数平滑系数 α（1 = 关闭）
     private boolean subtractDc = true; // 去除直流：每帧减去平均值
     private float transformMs = SpectrumEngine.DEFAULT_TRANSFORM_MS; // 目标变换间隔（毫秒）
-    private float rangeLo = 200f; // configured full-view frequency range (0 = default end)
+    private float rangeLo = 20f; // configured full-view frequency range (0 = default end)
     private float rangeHi = 500f;
     private int fftSize = 4096;
     private int noiseStrength = 0; // 0 off, 1 on
@@ -263,17 +263,18 @@ public class MainActivity extends Activity
             logTickMode = SpectrumView.LOG_TICKS_125;
         }
         logSubdivide12 = prefs.getBoolean("logSub12", true);
-        rangeLo = prefs.getFloat("rangeLo", 200f);
+        rangeLo = prefs.getFloat("rangeLo", 20f);
         rangeHi = prefs.getFloat("rangeHi", 500f);
-        if (!prefs.getBoolean("rangeDefaultV3", false)) {
-            // 旧版本的默认是全范围（0/0）或 20–200 Hz；新版本默认 200–500 Hz（中低频噪音）
+        if (!prefs.getBoolean("rangeDefaultV4", false)) {
+            // 旧版本默认是全范围（0/0）、20–200 Hz 或误设的 200–500 Hz；新版本默认 20–500 Hz（中低频噪音）
             boolean oldDefault = rangeHi <= 0f
-                    || (Math.abs(rangeLo - 20f) < 0.01f && Math.abs(rangeHi - 200f) < 0.01f);
+                    || (Math.abs(rangeLo - 20f) < 0.01f && Math.abs(rangeHi - 200f) < 0.01f)
+                    || (Math.abs(rangeLo - 200f) < 0.01f && Math.abs(rangeHi - 500f) < 0.01f);
             if (oldDefault) {
-                rangeLo = 200f;
+                rangeLo = 20f;
                 rangeHi = 500f;
             }
-            prefs.edit().putBoolean("rangeDefaultV3", true)
+            prefs.edit().putBoolean("rangeDefaultV4", true)
                     .putFloat("rangeLo", rangeLo).putFloat("rangeHi", rangeHi).apply();
         }
         if (rangeHi <= 0f || rangeLo < 0f || rangeHi <= rangeLo) {
