@@ -30,6 +30,7 @@ final class EnStrings {
         m("2/3 屏幕（67%）", "2/3 screen (67%)");
         m("20 ms（默认）", "20 ms (default)");
         m("20 – 200（低频噪声）", "20 – 200 (low-freq noise)");
+        m("200 – 500（中低频噪音）", "200 – 500 (mid-low-freq noise)");
         m("4 个", "4");
         m("4096（默认）", "4096 (default)");
         m("5 个", "5");
