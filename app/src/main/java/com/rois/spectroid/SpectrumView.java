@@ -37,7 +37,7 @@ public class SpectrumView extends View {
     private double binHz = 1;
     private List<PeakFinder.Peak> peaks = Collections.emptyList();
     private boolean showPeaks = true;
-    private boolean peakUnit = false; // show " Hz" after the frequency in peak labels
+    private boolean peakUnit = true; // show " Hz" after the frequency in peak labels
     private boolean peakDb = false;   // also show the peak's level in dB: "115 Hz -92 dB"
     /** Log-axis tick schemes (设置 → 对数轴刻度). */
     public static final int LOG_TICKS_125 = 0;    // classic 1-2-5 (20, 50, 100, 200, 500 ...)
